@@ -4,6 +4,7 @@ langchain-google-genai
 ollama
 langchain-ollama
 langchain-community
+ddgs
 gradio
 langgraph
 langgraph-checkpoint-sqlite

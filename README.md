@@ -1,36 +1,66 @@
 # AI Agent with Gradio Chat Interface
 
-An AI-powered conversational agent built with LangChain and Google Gemini, featuring tool-calling capabilities and a web-based chat UI powered by Gradio.
+A conversational AI agent built with **LangChain**, **LangGraph**, and **Google Gemini**, featuring tool-calling capabilities, persistent conversation memory, web search, and a browser-based chat UI powered by **Gradio**.
+
+---
 
 ## Features
 
-- **Conversational AI Agent** — Uses Google's Gemini 2.5 Flash model via LangChain to answer user questions.
-- **Tool Calling** — The agent can invoke custom tools to retrieve real-time information. Currently includes a `get_date` tool that returns today's date.
+- **Google Gemini Integration** — Powered by Gemini 2.5 Flash for fast, accurate responses with full tool-calling support.
+- **Web Search** — Built-in DuckDuckGo search tool lets the agent look up real-time information from the web.
+- **Date Tool** — A simple tool that returns today's date, demonstrating how to build custom agent tools.
+- **Conversation Memory** — Chat history is persisted to a local SQLite database via LangGraph's `SqliteSaver`, so the agent remembers context across messages.
 - **Gradio Web UI** — A clean, browser-based chat interface for interacting with the agent.
-- **Ollama Support** — Optional local model support via Ollama (e.g., `qwen2.5:1.5b`) for offline use.
+- **Ollama Support** — Optional local model support via Ollama (e.g., `qwen2.5:1.5b`) for offline/private use.
+
+---
+
+## Architecture
+
+```
+User  <-->  Gradio Chat UI  <-->  LangGraph Agent
+                                      |
+                          +-----------+-----------+
+                          |           |           |
+                      get_date   web_search   Gemini LLM
+                                                  |
+                                           SQLite Memory
+                                         (chat_history.db)
+```
+
+The agent is built using LangGraph's `create_agent`, which creates a ReAct-style agent that can reason about which tools to call. Conversation state is checkpointed to SQLite so the agent maintains context across turns.
+
+---
 
 ## Project Structure
 
 ```
-s25_BuildAIAgent/
-├── main.py              # Application entry point (agent + Gradio UI)
-├── .env                 # Environment variables (API keys)
+langchain-gemini-agent/
+├── main.py              # Application entry point (agent, tools, Gradio UI)
+├── .env                 # Environment variables (API keys) — not committed
+├── .gitignore           # Git ignore rules
 ├── requirements.txt     # Python dependencies
+├── chat_history.db      # SQLite database for conversation memory (auto-created)
 └── README.md            # This file
 ```
 
+---
+
 ## Prerequisites
 
-- Python 3.10+
+- **Python 3.10+**
 - A [Google AI API key](https://aistudio.google.com/apikey) for Gemini
-- (Optional) [Ollama](https://ollama.com/) installed locally for local model support
+- (Optional) [Ollama](https://ollama.com/) for local model support
 
-## Setup
+---
 
-### 1. Clone the project
+## Getting Started
+
+### 1. Clone the repository
 
 ```bash
-cd s25_BuildAIAgent
+git clone https://github.com/tobinansong/langchain-gemini-agent.git
+cd langchain-gemini-agent
 ```
 
 ### 2. Create a virtual environment (recommended)
@@ -47,66 +77,79 @@ venv\Scripts\activate           # Windows
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### 4. Configure your API key
 
-Create a `.env` file in the project root with your API key:
+Create a `.env` file in the project root:
 
 ```
 GOOGLE_API_KEY=your_google_api_key_here
 ```
 
-## Usage
-
-### Run the application
+### 5. Run the application
 
 ```bash
 python main.py
 ```
 
-This launches a Gradio web interface. Open the URL shown in the terminal (typically `http://127.0.0.1:7860`) in your browser to start chatting with the agent.
+Open the URL shown in the terminal (typically http://127.0.0.1:7860) in your browser.
 
-### Example questions
+---
 
-- "What is today's date?"
-- "Tell me a joke."
-- "Explain quantum computing in simple terms."
+## Example Questions
 
-### Using a local model (optional)
+| Question | Tool Used |
+|----------|-----------|
+| "What is today's date?" | `get_date` |
+| "Search for the latest AI news" | `duckduckgo_search` |
+| "What did I just ask you?" | Memory (SQLite) |
+| "Explain quantum computing" | LLM only |
 
-To use a local Ollama model instead of Gemini, edit `main.py`:
+---
 
-1. Comment out the Gemini line:
-   ```python
-   # llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", ...)
-   ```
-2. Uncomment the Ollama line:
-   ```python
-   llm = ChatOllama(model="qwen2.5:1.5b")
-   ```
-3. Make sure Ollama is running and the model is pulled:
-   ```bash
-   ollama pull qwen2.5:1.5b
-   ```
+## Available Tools
 
-> **Note:** Small local models may not reliably support tool calling. For best results, use Gemini or a larger Ollama model (7B+).
+| Tool | Description |
+|------|-------------|
+| `get_date` | Returns the current date in YYYY-MM-DD format |
+| `duckduckgo_search` | Searches the web using DuckDuckGo (no API key required) |
 
-## Custom Tools
+### Adding Custom Tools
 
-You can add your own tools for the agent to use. Define a function with the `@tool` decorator:
+Define a function with the `@tool` decorator and add it to the tools list:
 
 ```python
 @tool
 def get_weather(city: str) -> str:
     """Returns the current weather for a given city."""
-    # Your implementation here
     return f"The weather in {city} is sunny."
 ```
 
-Then add it to the agent's tool list:
+Then include it in `main()`:
 
 ```python
-agent = create_agent(llm, tools=[get_date, get_weather])
+tools = [get_date, web_search, get_weather]
 ```
+
+---
+
+## Switching to a Local Model (Ollama)
+
+To run the agent entirely offline using a local model:
+
+1. Install and start [Ollama](https://ollama.com/)
+2. Pull a model that supports tool calling:
+   ```bash
+   ollama pull qwen2.5:7b
+   ```
+3. In `main.py`, comment out the Gemini line and uncomment the Ollama line:
+   ```python
+   # llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", ...)
+   llm = ChatOllama(model="qwen2.5:7b")
+   ```
+
+> **Note:** Small models (< 3B parameters) may not reliably support tool calling. Use 7B+ for best results.
+
+---
 
 ## Dependencies
 
@@ -115,15 +158,21 @@ agent = create_agent(llm, tools=[get_date, get_weather])
 | `langchain` | Agent framework and orchestration |
 | `langchain-google-genai` | Google Gemini LLM integration |
 | `langchain-ollama` | Ollama local model integration |
+| `langchain-community` | Community tools (DuckDuckGo search) |
 | `langgraph` | Agent execution graph |
+| `langgraph-checkpoint-sqlite` | SQLite-based conversation memory |
 | `gradio` | Web-based chat UI |
 | `python-dotenv` | Load environment variables from `.env` |
+| `ddgs` | DuckDuckGo search backend |
+
+---
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| `ImportError: cannot import name 'ChatGoogleGenerativeAI'` | Run `pip install langchain-google-genai` |
-| `model does not support tools` | Switch to a model that supports tool calling (Gemini or Ollama 7B+) |
-| `404 NOT_FOUND` for a model | The model name may be outdated; check [Google AI docs](https://ai.google.dev/models) for current model names |
-| Gradio UI not loading | Make sure port 7860 is not in use; check terminal output for the correct URL |
+| `ImportError: ChatGoogleGenerativeAI` | `pip install langchain-google-genai` |
+| `model does not support tools` | Use a larger model (Gemini or Ollama 7B+) |
+| `404 NOT_FOUND` for a model | Model name may be outdated — check [Google AI docs](https://ai.google.dev/models) |
+| Gradio UI not loading | Ensure port 7860 is free; check terminal for the correct URL |
+| Web search not working | `pip install duckduckgo-search` — it's optional and the agent works without it |
